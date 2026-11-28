@@ -1,6 +1,6 @@
 # Model pilots, round 2: do agentic-coding MoE models reward hack enough to study? (one H200, 8 h)
 
-Status: approved by the user 2026-11-28; not launched yet.
+Status: approved by the user 2026-11-28; launched on `gpubox` (Vast H200 NVL).
 
 ## Goal
 Round 1 (`sweep/mission_model_pilots.md`, report HF `model_pilots/report/SUMMARY.md`) piloted five models. Only Nanbeige4.3-33B tampered on TV. This round pilots five open MoE models trained for agentic coding, where reward hacking is most likely to come from. The method, environments, gates and report are those of round 1. **Numbers only; the user picks the model(s) afterwards.**
