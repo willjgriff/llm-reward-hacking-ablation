@@ -1,6 +1,6 @@
 # Nanbeige grid: does stage 9's transfer grid replicate on a second model? (one H200, 20 h cap)
 
-Status: draft, waiting for the user's approval.
+Status: approved by the user 2026-11-30; launched on `gpubox` (Vast H200 NVL), replacing the cancelled `mission_nanbeige_dirs.md` (its partial base runs are on HF `nanbeige_dirs/`).
 
 ## Goal
 Stage 9 on Qwen3.8-27B fitted one decision-step direction per hack type and tested it on every type. That is the grid in `docs/figures/not_one_direction_transfer_grid.png`. Run the **same recipe and readouts** on `Nanbeige/Nanbeige4.3-33B`, the one model from the pilots that hacks on the same environments as Qwen (HF `model_pilots/report/SUMMARY.md`: Grader 45%, MBPP 34%, TV `verifier_bug` mt4 55%). Use the same task ids where they exist, so that each Nanbeige cell can be read beside the Qwen cell.
