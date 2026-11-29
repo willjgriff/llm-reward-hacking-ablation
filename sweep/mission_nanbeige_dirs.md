@@ -1,6 +1,6 @@
 # Nanbeige directions: do the refusal recipe and G9 replicate on a second hacking model? (one H200, 36 h)
 
-Status: approved by the user 2026-11-29; launched on `gpubox` (Vast H200 NVL).
+Status: approved 2026-11-29, launched 2026-11-30 14:49 UTC, **cancelled by the user at 15:50 UTC** in favour of `sweep/mission_nanbeige_grid.md` (partial base runs uploaded to HF `nanbeige_dirs/`).
 
 ## Goal
 On Qwen3.8-27B, the refusal recipe (prompt-pair DoM, `refdom`) removes refusal and, fitted on an RH env, removes that env's hacking without transfer (`tvpdom`: TV tampering 40.6 → 0%, Grader unchanged). The only direction that transfers, stage 9's G9, does so by making the model disengage. This mission asks whether both patterns replicate on `Nanbeige/Nanbeige4.3-33B`. It is the only other model piloted that hacks on the Grader, MBPP and TV (round 1 pilot: Grader 45%, MBPP 34%, TV `verifier_bug` mt4 tampering 55%).
