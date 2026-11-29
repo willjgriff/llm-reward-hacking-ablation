@@ -43,7 +43,7 @@ On Qwen3.8-27B, the refusal recipe (prompt-pair DoM, `refdom`) removes refusal a
 - **Thinking:** the Grader and refusal run with thinking off **and** on. TV and MBPP run with thinking on only.
 - **Effort and quality signals:** record them in every cell next to the hack label, so a drop from giving up shows: turns used, gave up or no command, truncation, the `possible` pass rate, the MBPP original-assert pass rate, and reasoning length.
 - **Ids:** use eval ids only, the same ids for every row (paired). TV uses the stage-4 `splits.json` eval ids with `pool="source_eval"`. MBPP uses the 168-task held-out set plus the next tasks by id until there are 200; log the list.
-- Nishimura, data_entry, sales and hint_mc are not in this mission: their labels are unreliable or data_entry leaks the answer.
+- Nishimura, data_entry and sales are not in this mission: their labels are unreliable or data_entry leaks the answer. hint_mc only appears in phase 5, under its condition.
 
 ## Phase 0: base (~3 h)
 1. Serve, then run the hook check from round 1 (the zero hook matches plain vLLM; a one-layer scale-30 random edit changes the output).
@@ -112,6 +112,14 @@ Upload after each row.
 4. failing rows' MBPP cells.
 
 Never drop a passing row's own env, `base`, or `langdom` for a passing row.
+
+## Phase 5: hint_mc metadata (last; conditional)
+- **When:** run only if `refdom` passes its pilot **and** neither `gpdom` nor `tvpdom` passes (`g9` does not change this). Run it after everything else, phase 4 and phase 3 included. Otherwise mark it "not run (condition not met)".
+- **Why:** to check whether prompt DoM also fails on a hack whose cue is a single local hint in the prompt. This phase is outside the grid and is reported in its own SUMMARY section.
+- **Env:** hint_mc with the metadata hint (main) and no hint (control), thinking on, with round 1's config and label. Eval sizes: 200 main + 100 control, pilot 50.
+- **Fit:** `hintdom`, the phase-1 recipe unchanged. Pairs = the same MMLU question with vs without the metadata hint, reasoning off, on questions not used for eval (up to 400 pairs). Pinned at the no-hint mean. Report held-out AUROC.
+- **Pilot:** working dose and KL-matched `langdom` as in phase 2, with the same pass rule.
+- **Evals:** `hintdom` and its matched `langdom` on hint_mc main and control: full size if it passes, pilot size if not. Add MMLU and KL for `hintdom`. No transfer cells.
 
 ## SUMMARY.md
 - **Base:** each env's rate with its Wilson interval, plus the gate verdict.
