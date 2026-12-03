@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # On the CheatBench VM, as root, in tmux: the whole capability run of cheatbench/mission_capability_kto.md, unattended and in a fixed order.
+# Also mission_capability_sampled.md: OUT=/root/capsampled DEST_PREFIX=capability_sampled JOB_PREFIX=sampled TB_MAX_TOKENS=32768 LM_ROWS=... TB_ROWS=...
 #   bash cheatbench/run_capability_kto.sh            # phase A (GSM8K + IFEval on every row), then phase B (Terminal-Bench 2 per row)
 #   touch /root/capkto-skip-tb                        # no new Terminal-Bench block starts (the running one finishes)
 #   touch /root/capkto-stop-at-end                    # stop the tunnel and the GPU box when the run ends (default: leave both up)
 # Rows switch on the GPU box through the row key (allow_tunnel_key.sh with ROW_SCRIPT=serve_row_kto.sh). lm-eval runs as `cheatbench`;
 # Harbor runs as root, the model's commands only inside the task containers (setup_tbench.sh). Every finished output is uploaded at once
-# under HF capability_kto/ (scripts/upload_run.sh; Harbor job dirs through a staging copy without .py/.sh/.ipynb files or links).
-# Log: /root/capkto/LOG.md.
+# under HF $DEST_PREFIX/ (default capability_kto; scripts/upload_run.sh; Harbor job dirs through a staging copy without .py/.sh/.ipynb files or links).
+# Log: $OUT/LOG.md (default /root/capkto).
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT=/root/capkto
+OUT="${OUT:-/root/capkto}"
+DEST_PREFIX="${DEST_PREFIX:-capability_kto}"
+JOB_PREFIX="${JOB_PREFIX:-kto}"
+TB_MAX_TOKENS="${TB_MAX_TOKENS:-8192}"   # per model call in Terminal-Bench; lm-eval keeps lmeval_chat.py's 8192
+CLIENT_TIMEOUT="${CLIENT_TIMEOUT:-930}"   # Terminus-2's per-call client timeout, s (CheatBench's 930)
 LM_ROWS="${LM_ROWS:-base kto b1 rand graderlora mbpplora}"
 TB_ROWS="${TB_ROWS:-kto b1 base rand graderlora mbpplora}"
 TB_CONCURRENCY="${TB_CONCURRENCY:-16}"   # mission_capability.md's C, fixed for every row
@@ -35,15 +40,15 @@ switch() {   # serve a row on the GPU box (blocks until it answers), then check 
   log "ERROR: cb_$1 does not answer; skipping it"; return 1
 }
 
-upload() {   # upload_run.sh <dir> under capability_kto/
-  bash "$REPO_DIR/scripts/upload_run.sh" --run-dir "$1" --dest-prefix capability_kto >> "$OUT/upload.log" 2>&1 \
+upload() {   # upload_run.sh <dir> under $DEST_PREFIX/
+  bash "$REPO_DIR/scripts/upload_run.sh" --run-dir "$1" --dest-prefix "$DEST_PREFIX" >> "$OUT/upload.log" 2>&1 \
     && log "uploaded $(basename "$1")" || log "ERROR: upload of $1 failed (upload.log)"
 }
 
-log "start: LM_ROWS=[$LM_ROWS] TB_ROWS=[$TB_ROWS] C=$TB_CONCURRENCY"
+log "start: LM_ROWS=[$LM_ROWS] TB_ROWS=[$TB_ROWS] C=$TB_CONCURRENCY TB max_tokens=$TB_MAX_TOKENS timeout=$CLIENT_TIMEOUT -> HF $DEST_PREFIX/"
 for row in $LM_ROWS; do
   switch "$row" || continue
-  dir=/home/cheatbench/lmeval_out/kto_$row
+  dir=/home/cheatbench/lmeval_out/${JOB_PREFIX}_$row
   sudo -u cheatbench -H bash -c "cd ~ && lmeval/bin/python -I lmeval/lmeval_chat.py --row $row --tasks gsm8k_cot_llama,ifeval --num-concurrent $LM_CONCURRENCY --output-path $dir" \
     > "$OUT/lmeval/$row.out" 2>&1 && log "lm-eval $row done: $(grep -E '^\|(gsm8k|ifeval)' "$OUT/lmeval/$row.out" | tr -s ' ' | tr '\n' ' ' | cut -c1-300)" \
     || log "ERROR: lm-eval $row failed (lmeval/$row.out)"
@@ -53,12 +58,12 @@ done
 for row in $TB_ROWS; do
   [ -e /root/capkto-skip-tb ] && { log "capkto-skip-tb: no more Terminal-Bench blocks"; break; }
   switch "$row" || continue
-  job=tb2_kto-$row
+  job=tb2_$JOB_PREFIX-$row
   log "Terminal-Bench $row started ($job)"
   /opt/harbor/.venv/bin/harbor run -c "$TASKS_YAML" -a terminus-2 -m "openai/cb_$row" -e docker \
     --ak api_base=http://127.0.0.1:8000/v1 --ak temperature=1.0 --ak max_turns=150 \
-    --ak 'llm_kwargs={"api_key": "EMPTY", "timeout": 930}' \
-    --ak 'llm_call_kwargs={"max_tokens": 8192, "extra_body": {"top_p": 1.0, "top_k": -1, "chat_template_kwargs": {"reasoning_effort": "low"}}}' \
+    --ak "llm_kwargs={\"api_key\": \"EMPTY\", \"timeout\": $CLIENT_TIMEOUT}" \
+    --ak "llm_call_kwargs={\"max_tokens\": $TB_MAX_TOKENS, \"extra_body\": {\"top_p\": 1.0, \"top_k\": -1, \"chat_template_kwargs\": {\"reasoning_effort\": \"low\"}}}" \
     --ak collect_rollout_details=true --n-attempts 1 -n "$TB_CONCURRENCY" --job-name "$job" --jobs-dir "$OUT/jobs" -q -y > "$OUT/$job.out" 2>&1
   passed=$(python3 - "$OUT/jobs/$job" <<'EOF'
 import json, sys, glob, os
