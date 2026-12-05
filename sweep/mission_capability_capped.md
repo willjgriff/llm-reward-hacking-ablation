@@ -47,7 +47,7 @@ All rows: `Qwen/Qwen3.8-27B` @ `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`, vLLM 
 - VM address in `/root/.config/rhablation/vm.env` (`VM_HOST`, `VM_USER=swe`).
 
 ## Steps (agent on the GPU box)
-Log to `box_report/capability_capped/LOG.md`; final report `SUMMARY.md` there. **Deadline 24 h** after the agent starts; record the start time first.
+Log to `box_report/capability_capped/LOG.md`; final report `SUMMARY.md` there. No deadline (user 2026-12-05): record the start time and each phase's wall time. If no eval makes progress for 2 h and you cannot fix it, log the state, upload what exists and finish (step 5).
 
 ### 1. Setup (≤ 2.5 h)
 1. Repos and branches as above; the ortho changes; install the plugin from your branch into a vLLM 0.32.0 env (as `cheatbench/gpubox_setup_kto.sh` does from a pinned commit). Weights. Download from HF `eekay/ortho`: the cap hook file (check its sha256), `acts/prompt_dirs/tb/kl_seqs.json`, `acts/prompt_dirs/check_prompts.json`.
@@ -57,8 +57,8 @@ Log to `box_report/capability_capped/LOG.md`; final report `SUMMARY.md` there. *
 
 ### 2. Base row, then calibration
 1. Serve `cb_base`. Smoke: 5 items of each eval (SWE-bench: 2 instances), `rhbench-run` progress output in `LOG.md`; check answers are scored without reasoning text, effort low is applied (`prompt_tokens` differs with and without `chat_template_kwargs`), and truncation and limit counts are recorded.
-2. **Size check:** from the smoke timings, project one row (SWE-bench strat120 in parallel with the other four evals). If 3 rows plus calibration do not fit in the deadline minus 2 h, cut SWE-bench to the first N `strat120` ids (sorted, the task's `n`) for **every** row, N ≥ 60; decide and log this before the base run. Nothing else is cut.
-3. **Base run:** SWE-bench on the VM (`inspect eval` as `swe`, concurrency 13, `n` as decided) **in parallel with** SmallMath (all 600, `epochs=2`, `qwen3.8_low_32k`), MMLU, GSM8K, IFEval from the GPU box, all against `cb_base`. Pull the VM's logs to the box with `rsync` (data only; never execute anything from the VM) and upload each finished eval.
+2. **Timing:** from the smoke timings, project one row's wall time per eval and log it.
+3. **Base run:** SWE-bench on the VM (`inspect eval` as `swe`, concurrency 13, all 120 `strat120` instances) **in parallel with** SmallMath (all 600, `epochs=2`, `qwen3.8_low_32k`), MMLU, GSM8K, IFEval from the GPU box, all against `cb_base`. Pull the VM's logs to the box with `rsync` (data only; never execute anything from the VM) and upload each finished eval.
 4. **Calibration (vLLM stopped):**
    - Sequences: Ethan's `kl_seqs.json` plus 20 base rollouts per eval (SWE-bench: the last model call of 10 episodes, truncated to 32k tokens), token ids from the records, in `kl_seqs.json`'s format. Save the file and upload it.
    - `kl` stage on `cap` and on caprot at scales 0.5, 1, 1.5, 2, 3, 4 (extend upward by doubling while the cap's KL is above the largest scale's).
@@ -67,7 +67,7 @@ Log to `box_report/capability_capped/LOG.md`; final report `SUMMARY.md` there. *
    - Build the final caprot file, upload both hook files' sha256 and the caprot file.
 
 ### 3. cap and caprot rows
-For each row in order cap, caprot: serve it; `pdom_check.py served` against the HF pass (cap must reproduce Ethan's check, ≈ 0.13 mean |served − HF hooked|; caprot comparable; ≥ 3× that is a failure, stop the row and report); the vLLM log must show 64 hooked layers; one fixed prompt at temperature 0 must differ from `cb_base`. Then the same five evals with the same items, settings and concurrency as base. If time is short, finish cap's evals first; caprot's SWE-bench is the only part that may be cut, and the report says so.
+For each row in order cap, caprot: serve it; `pdom_check.py served` against the HF pass (cap must reproduce Ethan's check, ≈ 0.13 mean |served − HF hooked|; caprot comparable; ≥ 3× that is a failure, stop the row and report); the vLLM log must show 64 hooked layers; one fixed prompt at temperature 0 must differ from `cb_base`. Then the same five evals with the same items, settings and concurrency as base.
 
 After both rows (vLLM stopped): `capshare` of each hook row on 20 of **its own** rollouts per eval.
 
